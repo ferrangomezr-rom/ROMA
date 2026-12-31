@@ -1,0 +1,114 @@
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Button, Screen, text } from '@/ui/ui';
+import { Entry, listJournal, listRooms, Room } from '@/lib/db';
+import { answerQuestion, RecallAnswer } from '@/lib/recall';
+import { colors, serif } from '@/lib/theme';
+
+const EXAMPLES = ['¿Qué hice esta mañana?', '¿Qué hice ayer?', '¿Cuándo fue la última doble sesión?', '¿Cómo estaba el martes?'];
+
+export default function Preguntar() {
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState<RecallAnswer | null>(null);
+  const [asked, setAsked] = useState('');
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const [e, r] = await Promise.all([listJournal(), listRooms()]);
+        setEntries(e);
+        setRooms(r);
+      })();
+    }, []),
+  );
+
+  function ask(q = question) {
+    const clean = q.trim();
+    if (!clean) return;
+    setQuestion(clean);
+    setAsked(clean);
+    setAnswer(answerQuestion(clean, entries, rooms));
+  }
+
+  return (
+    <Screen>
+      <Text style={text.brand}>ROMA</Text>
+      <Text style={text.h1}>Preguntar</Text>
+      <Text style={[text.body, { marginTop: 8 }]}>Pregunta por lo que registraste. ROMA busca en tu Diario, solo en este móvil.</Text>
+
+      <View style={styles.card}>
+        <TextInput
+          value={question}
+          onChangeText={setQuestion}
+          multiline
+          placeholder="Por ejemplo: ¿qué hice ayer?"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          textAlignVertical="top"
+          accessibilityLabel="Tu pregunta"
+        />
+        <Text style={text.small}>Para dictar, toca el micrófono del teclado.</Text>
+        <View style={styles.actions}>
+          <Button label="Preguntar" onPress={() => ask()} disabled={!question.trim()} />
+        </View>
+      </View>
+
+      {!answer ? (
+        <View style={styles.examples}>
+          {EXAMPLES.map((ex) => (
+            <Pressable key={ex} onPress={() => ask(ex)} accessibilityRole="button" style={styles.example}>
+              <Text style={styles.exampleText}>{ex}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {answer ? (
+        <View style={styles.answer}>
+          <Text style={text.small}>Preguntaste: {asked}</Text>
+          <Text style={styles.summary}>{answer.summary}</Text>
+          {answer.hits.map((h) => (
+            <Link key={h.id} href={{ pathname: '/entrada/[id]', params: { id: h.id } }} asChild>
+              <Pressable style={styles.hit} accessibilityRole="button">
+                <Text style={text.small}>
+                  {h.when}
+                  {h.place ? '  ·  ' + h.place : ''}
+                  {'  ·  ' + h.provenance}
+                </Text>
+                <Text style={styles.hitText}>{h.excerpt}</Text>
+                {h.proposed.length ? <Text style={text.small}>Áreas propuestas sin confirmar: {h.proposed.join(', ')}</Text> : null}
+              </Pressable>
+            </Link>
+          ))}
+          {answer.suggestion ? <Text style={[text.small, { marginTop: 12 }]}>{answer.suggestion}</Text> : null}
+          {answer.hits.length ? <Text style={[text.small, { marginTop: 12 }]}>Toca un registro para abrirlo.</Text> : null}
+        </View>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    marginTop: 18,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+    padding: 16,
+    gap: 10,
+  },
+  input: { minHeight: 80, fontFamily: serif, fontSize: 18, lineHeight: 27, color: colors.ink, padding: 0 },
+  actions: { alignItems: 'flex-end' },
+  examples: { marginTop: 18, gap: 8, alignItems: 'flex-start' },
+  example: { paddingVertical: 6 },
+  exampleText: { fontSize: 15, color: colors.olive },
+  answer: { marginTop: 26 },
+  summary: { fontFamily: serif, fontSize: 21, lineHeight: 29, color: colors.ink, marginTop: 6, marginBottom: 6 },
+  hit: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, gap: 4 },
+  hitText: { fontSize: 16, lineHeight: 24, color: colors.inkSoft },
+});

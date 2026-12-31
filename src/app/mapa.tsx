@@ -1,0 +1,85 @@
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Screen, text } from '@/ui/ui';
+import { listJournal, listRooms, listWeekWords, Room } from '@/lib/db';
+import { formatWeek, localDateOf, weekStartOf } from '@/lib/dates';
+import { colors, serif } from '@/lib/theme';
+
+export default function Mapa() {
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [words, setWords] = useState<Record<string, string>>({});
+  const [unplaced, setUnplaced] = useState(0);
+  const week = weekStartOf(localDateOf(new Date()));
+
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const [r, entries, w] = await Promise.all([listRooms(), listJournal(), listWeekWords(week)]);
+        const c: Record<string, number> = {};
+        let free = 0;
+        for (const e of entries) {
+          if (!e.roomIds.length) free++;
+          for (const id of e.roomIds) c[id] = (c[id] ?? 0) + 1;
+        }
+        setRooms(r);
+        setCounts(c);
+        setUnplaced(free);
+        setWords(w);
+      })();
+    }, [week]),
+  );
+
+  return (
+    <Screen>
+      <Text style={text.brand}>ROM Compañero</Text>
+      <Text style={text.h1}>Mapa</Text>
+      <Text style={[text.body, { marginTop: 8 }]}>
+        Una foto de tu momento, con las palabras que has puesto a cada área esta semana. ¿Qué área quieres mirar hoy?
+      </Text>
+      <Text style={[text.small, { marginTop: 6 }]}>{formatWeek(week)}</Text>
+
+      <View style={styles.list}>
+        {rooms.map((room) => {
+          const n = counts[room.id] ?? 0;
+          return (
+            <Link key={room.id} href={{ pathname: '/area/[id]', params: { id: room.id } }} asChild>
+              <Pressable style={styles.row} accessibilityRole="button">
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.name}>{room.name}</Text>
+                  <Text style={text.small}>
+                    {words[room.id] ? `Esta semana: ${words[room.id]}` : 'Sin palabra esta semana'}
+                    {n ? `  ·  ${n} ${n === 1 ? 'registro' : 'registros'}` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </View>
+
+      {unplaced ? (
+        <Text style={[text.small, { marginTop: 18 }]}>
+          {unplaced === 1 ? 'Hay 1 registro sin situar' : `Hay ${unplaced} registros sin situar`} en el Diario. No hace falta situarlos.
+        </Text>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { marginTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+    gap: 10,
+  },
+  name: { fontFamily: serif, fontSize: 19, color: colors.ink, marginBottom: 2 },
+  chevron: { fontSize: 24, color: colors.muted },
+});
