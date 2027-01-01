@@ -1,5 +1,17 @@
 import { normalize } from './areas';
+import { MAP_AREAS, SHORT_LABELS } from './mapAreas';
 import { Entry, PROVENANCE_LABELS, Room } from './db';
+import { entryTime } from './tree';
+
+function continuationsOf(e: Entry | null | undefined): { text: string; at: string }[] {
+  const raw = e?.extensions?.continuations;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is { text: string; at: string } => !!c && typeof c === 'object' && typeof c.text === 'string' && typeof c.at === 'string')
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+
 import { localDateOf, weekStartOf } from './dates';
 
 // Intérprete local de preguntas para RECORDAR. Sin LLM y sin red.
@@ -13,6 +25,10 @@ export type RecallHit = {
   provenance: string;
   excerpt: string;
   proposed: string[];
+  branches: string[];
+  provenanceLabel: string;
+  kind: 'journal' | 'map_word';
+  continuations: { text: string; at: string }[];
 };
 
 export type RecallAnswer = {
@@ -220,6 +236,7 @@ const STOP = new Set(
   vez veces ultima ultimo ultimas ultimos primera primero
   area areas habitacion habitaciones habitacio roma dime di recuerda recuerdas recuerdame sabes cuentame muestrame muestra busca
   algo alguna alguno cosa cosas registrado registre dije
+  conte contado contaste hablado hable hablaste dicho ultimo ultimos reciente recientes segui seguiste seguimos palabra palabras puse pusiste
   yo tu dia dias anote anotado guarde guardado tome tomado
   vaig vas vam fer fet estava era soc
   que quan on com quin quina qui
@@ -249,12 +266,35 @@ const SYNONYMS: string[][] = [
   ['amigo', 'amiga', 'amigos', 'amigas', 'amic', 'amics'],
   ['familia', 'familiar'],
   ['casa', 'hogar'],
+  ['rio', 'rios', 'ribera', 'riu'],
+  ['padre', 'papa', 'papi', 'pare'],
+  ['madre', 'mama', 'mami', 'mare'],
+  ['hermano', 'hermanos', 'germa', 'germans'],
+  ['hermana', 'hermanas', 'germana', 'germanes'],
 ].map((g) => g.map(normalize));
 
 function stem(w: string) {
-  if (w.length > 5 && w.endsWith('es')) return w.slice(0, -2);
-  if (w.length > 4 && w.endsWith('s')) return w.slice(0, -1);
-  return w;
+  let s = w;
+  if (s.length > 5 && s.endsWith('es')) s = s.slice(0, -2);
+  else if (s.length > 4 && s.endsWith('s')) s = s.slice(0, -1);
+  for (const end of ['ariamos', 'eriamos', 'iriamos', 'iendo', 'yendo', 'ando', 'aron', 'ieron', 'aste', 'iste', 'ados', 'idos', 'ado', 'ido', 'aba', 'ara', 'eria']) {
+    if (s.length - end.length >= 3 && s.endsWith(end)) {
+      s = s.slice(0, -end.length);
+      break;
+    }
+  }
+  return s;
+}
+
+function searchableText(e: Entry): string {
+  return normalize([e.text, ...continuationsOf(e).map((c) => c.text)].join(' '));
+}
+
+function matchesKeyword(hay: string, k: string): boolean {
+  if (variantsOf(k).some((v) => containsWord(hay, v))) return true;
+  const root = stem(k);
+  if (root.length < 4) return false;
+  return hay.split(' ').some((w) => w.length >= 4 && stem(w) === root);
 }
 
 function variantsOf(word: string): string[] {
@@ -279,17 +319,17 @@ function containsWord(haystack: string, needle: string) {
 
 const ROOM_ALIASES: Record<string, string[]> = {
   familiar: ['familiar', 'familia'],
-  social: ['social', 'amistades', 'comunidad'],
+  social: ['social', 'amistades', 'comunidad', 'personas'],
   voluntariado: ['voluntariado', 'voluntariat', 'servicio'],
   personal: ['personal'],
-  mental: ['mental', 'casa interior'],
-  fisica: ['fisica', 'salud', 'salut'],
-  intelectual: ['intelectual', 'intel·lectual'],
-  creativa: ['creativa'],
-  espiritual: ['espiritual'],
+  mental: ['mental', 'casa interior', 'interior'],
+  fisica: ['fisica', 'salud', 'salut', 'cuerpo'],
+  intelectual: ['intelectual', 'intel·lectual', 'aprender'],
+  creativa: ['creativa', 'escritura'],
+  espiritual: ['espiritual', 'sentido'],
   deportiva: ['deportiva', 'deporte', 'movimiento', 'juego', 'esportiva', 'esport'],
   economica: ['economica', 'economia', 'recursos'],
-  oficios: ['oficios', 'profesiones', 'oficis', 'professions'],
+  oficios: ['oficios', 'profesiones', 'oficis', 'professions', 'trabajo'],
 };
 
 function excerptOf(text: string) {
@@ -298,12 +338,17 @@ function excerptOf(text: string) {
 }
 
 function hitOf(e: Entry, rooms: Room[]): RecallHit {
-  const d = new Date(e.occurredAt);
+  const at = entryTime(e);
+  const d = new Date(at);
   const day = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
-  const names = e.roomIds.map((id) => rooms.find((r) => r.id === id)?.name).filter(Boolean);
+  const names = e.roomIds.map((id) => rooms.find((r) => r.id === id)?.name).filter((n): n is string => !!n);
   return {
     id: e.id,
-    when: `${day.charAt(0).toUpperCase() + day.slice(1)} · ${timeOf(e.occurredAt)}`,
+    when: `${day.charAt(0).toUpperCase() + day.slice(1)} · ${timeOf(at)}` + (e.kind === 'map_word' ? ' · del Mapa' : ''),
+    branches: names,
+    provenanceLabel: e.kind === 'map_word' ? 'Palabra del Mapa' : PROVENANCE_LABELS[e.provenance],
+    kind: e.kind === 'map_word' ? 'map_word' : 'journal',
+    continuations: continuationsOf(e).map((c) => ({ text: c.text, at: c.at })),
     place: e.place?.name ?? null,
     provenance: PROVENANCE_LABELS[e.provenance] + (names.length ? ' · ' + names.join(', ') : ''),
     excerpt: excerptOf(e.text),
@@ -326,7 +371,7 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
 
   // Orden: última / primera vez
   let order: 'last' | 'first' | null = null;
-  const lastM = rest.match(/\b(?:la\s+)?(?:ultima|ultim|darrera|darrer)\s+(?:vez|vegada)\b|\b(?:la\s+)?(?:ultima|darrera)\b/);
+  const lastM = rest.match(/\b(?:la\s+)?(?:ultima|ultim|darrera|darrer)\s+(?:vez|vegada)\b|\b(?:la\s+|lo\s+)?(?:ultima|ultimo|ultim|darrera|darrer)\b/);
   const firstM = rest.match(/\b(?:la\s+)?(?:primera|primer)\s+(?:vez|vegada)\b|\b(?:la\s+)?primera\b/);
   if (lastM) {
     order = 'last';
@@ -338,11 +383,31 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
 
   // Áreas: «en el área creativa», «del área física», nombre del área
   const roomIds: string[] = [];
+  // Una pregunta explícita por un área del Mapa incluye sus dos ramas.
+  let parentName = '';
+  const parentM = rest.match(/\b(?:area del mapa|area)\s+(?:de\s+|la\s+)?(fisica|mental|social|intelectual|espiritual|financiera|financera|intel·lectual)\b/);
+  if (parentM) {
+    const word = parentM[1] === 'financera' ? 'financiera' : parentM[1] === 'intel·lectual' ? 'intelectual' : parentM[1];
+    const parent = MAP_AREAS.find((a) => a.id === word);
+    if (parent) {
+      parentName = parent.name;
+      for (const id of parent.branches) if (rooms.some((r) => r.id === id)) roomIds.push(id);
+      rest = removeSpan(rest, parentM[0]);
+    }
+  }
+  const branchM = rest.match(/\b(?:rama|area)\s+(?:de\s+|la\s+)?(cuerpo|interior|personas|aprender|escritura|sentido|trabajo)\b/);
+  if (branchM) {
+    const branch = Object.keys(SHORT_LABELS).find((id) => normalize(SHORT_LABELS[id]) === branchM[1]);
+    if (branch && rooms.some((r) => r.id === branch)) {
+      if (!roomIds.includes(branch)) roomIds.push(branch);
+      rest = removeSpan(rest, branchM[0]);
+    }
+  }
   const areaM = rest.match(/\b(?:area|habitacion|habitacio)\s+(?:de\s+|la\s+)?([a-z]+)/);
   for (const room of rooms) {
     const aliases = ROOM_ALIASES[room.id] ?? [normalize(room.name)];
     const hit = aliases.some((a) => containsWord(rest, normalize(a)));
-    if (hit || (areaM && aliases.includes(areaM[1]))) {
+    if (!roomIds.includes(room.id) && (hit || (areaM && aliases.includes(areaM[1])))) {
       roomIds.push(room.id);
       for (const a of aliases) rest = rest.replace(new RegExp('\\b' + a + '\\b', 'g'), ' ');
       if (areaM) rest = removeSpan(rest, areaM[0]);
@@ -405,10 +470,10 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
     place,
   };
 
-  let pool = entries.filter((e) => e.kind === 'journal');
+  let pool = entries.filter((e) => e.kind === 'journal' || e.kind === 'map_word');
   if (range) {
     pool = pool.filter((e) => {
-      const t = new Date(e.occurredAt).getTime();
+      const t = new Date(entryTime(e)).getTime();
       return t >= range.from.getTime() && t < range.to.getTime();
     });
   }
@@ -426,12 +491,12 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
   if (provenance) pool = pool.filter((e) => e.provenance === provenance);
   if (keywords.length) {
     pool = pool.filter((e) => {
-      const hay = normalize(e.text);
-      return keywords.every((k) => variantsOf(k).some((v) => containsWord(hay, v)));
+      const hay = searchableText(e);
+      return keywords.every((k) => matchesKeyword(hay, k));
     });
   }
 
-  pool = [...pool].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+  pool = [...pool].sort((a, b) => entryTime(a).localeCompare(entryTime(b)));
   if (order === 'last') pool = pool.slice(-1);
   if (order === 'first') pool = pool.slice(0, 1);
   if (!order && !range) pool = pool.slice(-20);
@@ -441,7 +506,7 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
     keywords.length ? `sobre «${keywords.join(' ')}»` : '',
     place ? `en ${place}` : '',
     provenance ? `del tipo «${provLabel}»` : '',
-    roomIds.length ? `en ${roomIds.map((id) => rooms.find((r) => r.id === id)?.name ?? id).join(', ')}` : '',
+    roomIds.length ? 'en ' + (parentName ? parentName + ': ' : '') + roomIds.map((id) => rooms.find((r) => r.id === id)?.name ?? id).join(', ') : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -455,7 +520,7 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
         : 'No encuentro nada guardado que encaje con esa pregunta.',
       hits: [],
       suggestion:
-        'Puedes probar con otra franja, como «ayer» o «la semana pasada», o con una palabra que usaras al escribirlo. Solo encuentro lo que está registrado.',
+        'Solo encuentro lo que está guardado. Puedes probar con otra palabra o con otra fecha. Si aún no lo has contado, puedes hacerlo en Cuéntame.',
       understood,
     };
   }
@@ -466,7 +531,8 @@ export function answerQuestion(question: string, entries: Entry[], rooms: Room[]
   if (order === 'last') summary = `La última vez${topic ? ' ' + topic : ''}${when ? ', ' + when.toLowerCase() : ''}:`;
   else if (order === 'first') summary = `La primera vez${topic ? ' ' + topic : ''}${when ? ', ' + when.toLowerCase() : ''}:`;
   else if (when) summary = `${when} registraste ${cosas}${topic ? ' ' + topic : ''}:`;
-  else summary = `Encontré ${cosas}${topic ? ' ' + topic : ''}, de la más reciente a la más antigua:`;
+  else if (topic) summary = `Esto es lo que guardaste ${topic}${n > 1 ? ', de lo más reciente a lo más antiguo' : ''}:`;
+  else summary = `Encontré ${cosas}, de la más reciente a la más antigua:`;
 
   return { summary, hits: shown.map((e) => hitOf(e, rooms)), understood };
 }

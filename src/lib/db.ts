@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 
 import { decryptText, destroyKey, encryptText, newId } from './crypto';
 import { localDateOf, timezone, weekStartOf } from './dates';
+import { presentRooms } from './mapAreas';
 
 // Registro común de ROM Compañero. Versión del esquema: 3.
 export const SCHEMA_VERSION = 3;
@@ -421,13 +422,13 @@ export async function listRooms(): Promise<Room[]> {
     sort_order: number;
     archived: number;
   }>('SELECT id, name, parent_id, sort_order, archived FROM room WHERE archived = 0 ORDER BY sort_order, name');
-  return rows.map((r) => ({
+  return presentRooms(rows.map((r) => ({
     id: r.id,
     name: r.name,
     parentId: r.parent_id,
     sortOrder: r.sort_order,
     archived: r.archived === 1,
-  }));
+  })));
 }
 
 export async function listJournal(): Promise<Entry[]> {
@@ -915,6 +916,111 @@ export async function deleteAll(): Promise<void> {
   });
   await db.execAsync('PRAGMA wal_checkpoint(TRUNCATE); VACUUM;');
   await destroyKey();
+}
+
+
+export type ImportResult = { added: number; skipped: number };
+
+/** Incorpora una copia JSON exportada. No borra ni sustituye nada que ya exista. */
+export async function importExportedCopy(json: string): Promise<ImportResult> {
+  let data: any;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    throw new Error('El archivo no es una copia de ROMA.');
+  }
+  if (!data || data.format !== 'rom-companero-export' || !Array.isArray(data.entries)) {
+    throw new Error('El archivo no es una copia de ROMA.');
+  }
+  const db = await getDb();
+  let added = 0;
+  let skipped = 0;
+  await db.withTransactionAsync(async () => {
+    for (const room of Array.isArray(data.rooms) ? data.rooms : []) {
+      if (!room?.id || typeof room.name !== 'string') continue;
+      await db.runAsync(
+        'INSERT OR IGNORE INTO room (id, name, parent_id, sort_order, archived, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        String(room.id),
+        room.name,
+        room.parentId ?? null,
+        Number(room.sortOrder ?? 0),
+        room.archived ? 1 : 0,
+        new Date().toISOString(),
+      );
+    }
+    for (const place of Array.isArray(data.places) ? data.places : []) {
+      if (!place?.id) continue;
+      const exists = await db.getFirstAsync<{ id: string }>('SELECT id FROM place WHERE id = ?', String(place.id));
+      if (exists) continue;
+      await db.runAsync(
+        'INSERT INTO place (id, data_enc, created_at, updated_at, schema_version) VALUES (?, ?, ?, ?, ?)',
+        String(place.id),
+        await encryptText(JSON.stringify(place.data ?? {})),
+        place.createdAt ?? new Date().toISOString(),
+        place.updatedAt ?? new Date().toISOString(),
+        Number(place.schemaVersion ?? 2),
+      );
+    }
+    for (const e of data.entries) {
+      if (!e?.id || typeof e.text !== 'string') continue;
+      const exists = await db.getFirstAsync<{ id: string }>('SELECT id FROM entry WHERE id = ?', String(e.id));
+      if (exists) {
+        skipped += 1;
+        continue;
+      }
+      let placeId: string | null = e.placeId ?? null;
+      if (placeId) {
+        const place = await db.getFirstAsync<{ id: string }>('SELECT id FROM place WHERE id = ?', placeId);
+        if (!place) placeId = null;
+      }
+      const encJson = async (value: unknown) => (value == null ? null : encryptText(JSON.stringify(value)));
+      await db.runAsync(
+        `INSERT INTO entry (id, kind, text_enc, source, occurred_at, created_at, updated_at, local_date, timezone, language, context_enc, roles_enc, extensions_enc, external_provider, external_id, schema_version, provenance, place_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        String(e.id),
+        String(e.kind ?? 'journal'),
+        await encryptText(e.text),
+        String(e.source ?? 'text'),
+        String(e.occurredAt ?? new Date().toISOString()),
+        String(e.createdAt ?? e.occurredAt ?? new Date().toISOString()),
+        String(e.updatedAt ?? e.occurredAt ?? new Date().toISOString()),
+        String(e.localDate ?? ''),
+        String(e.timezone ?? ''),
+        e.language ?? 'es',
+        await encJson(e.context),
+        await encJson(e.roles),
+        await encJson(e.extensions ?? {}),
+        e.externalProvider ?? null,
+        e.externalId ?? null,
+        Number(e.schemaVersion ?? SCHEMA_VERSION),
+        String(e.provenance ?? 'fact'),
+        placeId,
+      );
+      for (const roomId of Array.isArray(e.roomIds) ? e.roomIds : []) {
+        await db.runAsync("INSERT OR IGNORE INTO entry_room (entry_id, room_id, status) VALUES (?, ?, 'confirmed')", String(e.id), String(roomId));
+      }
+      for (const roomId of Array.isArray(e.proposedRoomIds) ? e.proposedRoomIds : []) {
+        await db.runAsync("INSERT OR IGNORE INTO entry_room (entry_id, room_id, status) VALUES (?, ?, 'proposed')", String(e.id), String(roomId));
+      }
+      added += 1;
+    }
+    for (const rev of Array.isArray(data.revisions) ? data.revisions : []) {
+      if (!rev?.id || !rev.entryId) continue;
+      const entry = await db.getFirstAsync<{ id: string }>('SELECT id FROM entry WHERE id = ?', String(rev.entryId));
+      if (!entry) continue;
+      const exists = await db.getFirstAsync<{ id: string }>('SELECT id FROM entry_revision WHERE id = ?', String(rev.id));
+      if (exists) continue;
+      await db.runAsync(
+        'INSERT INTO entry_revision (id, entry_id, text_enc, room_ids_enc, changed_at) VALUES (?, ?, ?, ?, ?)',
+        String(rev.id),
+        String(rev.entryId),
+        await encryptText(String(rev.text ?? '')),
+        rev.roomIds ? await encryptText(JSON.stringify(rev.roomIds)) : null,
+        String(rev.changedAt ?? new Date().toISOString()),
+      );
+    }
+  });
+  return { added, skipped };
 }
 
 export { weekStartOf };

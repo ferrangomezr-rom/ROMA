@@ -8,6 +8,7 @@ import { entryTime, sortByTime } from '@/lib/tree';
 import { formatDay, formatTime, formatWeek, localDateOf, weekStartOf } from '@/lib/dates';
 import { savedHaptic } from '@/lib/motion';
 import { colors, serif } from '@/lib/theme';
+import { mapAreaOf } from '@/lib/mapAreas';
 
 export default function Area() {
   const { id, desde } = useLocalSearchParams<{ id: string; desde?: string }>();
@@ -61,7 +62,12 @@ export default function Area() {
       <Pressable onPress={back} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
         <Text style={styles.back}>{fromTree ? '‹ Árbol' : '‹ Mapa'}</Text>
       </Pressable>
-      <Text style={[text.h1, { marginTop: 6 }]}>{name}</Text>
+      {id && mapAreaOf(id) ? (
+        <Text style={[text.small, { marginTop: 8 }]}>
+          Mapa · {mapAreaOf(id)!.name}
+        </Text>
+      ) : null}
+      <Text style={[text.h1, { marginTop: 2 }]}>{name}</Text>
       {fromTree ? <Text style={[text.small, { marginTop: 4 }]}>Lo que has contado de esta rama, con tus palabras.</Text> : null}
 
       <View style={styles.card}>

@@ -126,6 +126,7 @@ export default function Cuentame() {
               style={styles.input}
               textAlignVertical="top"
               accessibilityLabel="Tu registro"
+              {...(Platform.OS === 'web' ? { spellCheck: false } : {})}
             />
             {placeOpen ? (
               <View style={styles.placeBox}>

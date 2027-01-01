@@ -6,6 +6,7 @@ import { PageHeader, Screen, text } from '@/ui/ui';
 import { listJournal, listRooms, listWeekWords, Room } from '@/lib/db';
 import { formatWeek, localDateOf, weekStartOf } from '@/lib/dates';
 import { colors, serif } from '@/lib/theme';
+import { MAP_AREAS, MAP_VIEW_LINE, mapAreaOf } from '@/lib/mapAreas';
 
 export default function Mapa() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -44,11 +45,18 @@ export default function Mapa() {
         title="Mapa"
         subtitle="Una foto de tu momento, con las palabras que has puesto a cada área esta semana. ¿Qué área quieres mirar hoy?"
       />
+      <Text style={[text.body, { marginTop: 14 }]}>{MAP_VIEW_LINE}</Text>
       <Text style={[text.small, { marginTop: 6 }]}>{formatWeek(week)}</Text>
 
       {error ? <Text style={[text.body, { marginTop: 20, color: colors.terracottaInk }]}>{error}</Text> : null}
       <View style={styles.list}>
-        {rooms.map((room) => {
+        {[...MAP_AREAS.map((a) => ({ id: a.id, name: a.name, rooms: a.branches.flatMap((id) => rooms.filter((r) => r.id === id)) })),
+          { id: 'otras', name: '', rooms: rooms.filter((r) => !mapAreaOf(r.id)) }]
+          .filter((group) => group.rooms.length > 0)
+          .map((group) => (
+          <View key={group.id} style={styles.group}>
+            {group.name ? <Text style={styles.groupName} accessibilityRole="header">{group.name}</Text> : null}
+            {group.rooms.map((room) => {
           const n = counts[room.id] ?? 0;
           return (
             <Link key={room.id} href={{ pathname: '/area/[id]', params: { id: room.id } }} asChild>
@@ -64,7 +72,9 @@ export default function Mapa() {
               </Pressable>
             </Link>
           );
-        })}
+            })}
+          </View>
+          ))}
       </View>
 
       {unplaced ? (
@@ -77,7 +87,9 @@ export default function Mapa() {
 }
 
 const styles = StyleSheet.create({
-  list: { marginTop: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  list: { marginTop: 8 },
+  group: { marginTop: 24 },
+  groupName: { fontFamily: serif, fontSize: 23, color: colors.gold, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.goldLine },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

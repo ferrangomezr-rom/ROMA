@@ -5,6 +5,7 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { forgetDeletedEntry, hasDeletedEntry, restoreDeletedEntry, Room } from '@/lib/db';
+import { mapAreaOf } from '@/lib/mapAreas';
 import { selectHaptic, useReduceMotion } from '@/lib/motion';
 import { colors, serif } from '@/lib/theme';
 
@@ -152,6 +153,7 @@ export function RoomPicker({
             }}
             style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] }]}
             accessibilityRole="checkbox"
+            accessibilityLabel={(mapAreaOf(room.id) ? mapAreaOf(room.id)!.name + ': ' : '') + room.name}
             accessibilityState={{ checked: on }}>
             <Text style={[styles.chipText, on && styles.chipTextOn]}>{room.name}</Text>
           </Pressable>

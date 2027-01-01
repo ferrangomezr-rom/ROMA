@@ -3,11 +3,11 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, PageHeader, Screen, text } from '@/ui/ui';
-import { Entry, listJournal, listRooms, Room } from '@/lib/db';
+import { Entry, listRooms, listTreeEntries, Room } from '@/lib/db';
 import { answerQuestion, RecallAnswer } from '@/lib/recall';
 import { colors, serif } from '@/lib/theme';
 
-const EXAMPLES = ['¿Qué hice esta mañana?', '¿Qué hice ayer?', '¿Cuándo fue la última doble sesión?', '¿Cómo estaba el martes?'];
+const EXAMPLES = ['¿Qué te conté sobre el río?', '¿Cuándo hablé de mi padre?', 'Lo último de Movimiento', '¿Qué hice ayer?'];
 
 export default function Preguntar() {
   const [question, setQuestion] = useState('');
@@ -22,7 +22,7 @@ export default function Preguntar() {
     useCallback(() => {
       (async () => {
         try {
-          const [e, r] = await Promise.all([listJournal(), listRooms()]);
+          const [e, r] = await Promise.all([listTreeEntries(), listRooms()]);
           setEntries(e);
           setRooms(r);
           setError('');
@@ -45,7 +45,7 @@ export default function Preguntar() {
     <Screen>
       <PageHeader
         title="Preguntar"
-        subtitle="Pregunta con tus palabras por lo que registraste. ROMA busca en tu Diario, solo en este móvil."
+        subtitle="Pregunta con tus palabras. ROMA busca en tu Diario, en lo que seguiste después y en las palabras del Mapa, solo en este móvil."
       />
 
       {error ? <Text style={[text.body, { marginTop: 16, color: colors.terracottaInk }]}>{error}</Text> : null}
@@ -83,17 +83,30 @@ export default function Preguntar() {
           <Text style={text.small}>Preguntaste: {asked}</Text>
           <Text style={styles.summary}>{answer.summary}</Text>
           {answer.hits.map((h) => (
-            <Link key={h.id} href={{ pathname: '/entrada/[id]', params: { id: h.id } }} asChild>
-              <Pressable style={styles.hit} accessibilityRole="button">
-                <Text style={text.small}>
-                  {h.when}
-                  {h.place ? '  ·  ' + h.place : ''}
-                  {'  ·  ' + h.provenance}
-                </Text>
-                <Text style={styles.hitText}>{h.excerpt}</Text>
-                {h.proposed.length ? <Text style={text.small}>Áreas propuestas sin confirmar: {h.proposed.join(', ')}</Text> : null}
-              </Pressable>
-            </Link>
+            <View key={h.id} style={styles.hit}>
+              <Link href={{ pathname: '/entrada/[id]', params: { id: h.id } }} asChild>
+                <Pressable accessibilityRole="button" accessibilityLabel={'Abrir registro: ' + h.excerpt}>
+                  <Text style={text.small}>
+                    {h.when}
+                    {h.branches.length ? '  ·  ' + h.branches.join(', ') : ''}
+                    {'  ·  ' + h.provenanceLabel}
+                    {h.place ? '  ·  ' + h.place : ''}
+                  </Text>
+                  <Text style={styles.hitText}>{h.excerpt}</Text>
+                  {h.continuations.map((c, i) => (
+                    <Text key={i} style={styles.cont}>Seguiste: {c.text}</Text>
+                  ))}
+                  {h.proposed.length ? <Text style={text.small}>Áreas propuestas sin confirmar: {h.proposed.join(', ')}</Text> : null}
+                </Pressable>
+              </Link>
+              {h.kind === 'journal' ? (
+                <Link href={{ pathname: '/entrada/[id]', params: { id: h.id, seguir: '1' } }} asChild>
+                  <Pressable accessibilityRole="button" style={styles.seguir}>
+                    <Text style={styles.seguirText}>Seguir</Text>
+                  </Pressable>
+                </Link>
+              ) : null}
+            </View>
           ))}
           {answer.suggestion ? <Text style={[text.small, { marginTop: 12 }]}>{answer.suggestion}</Text> : null}
           {answer.hits.length ? <Text style={[text.small, { marginTop: 12 }]}>Toca un registro para abrirlo.</Text> : null}
@@ -123,4 +136,7 @@ const styles = StyleSheet.create({
   summary: { fontFamily: serif, fontSize: 21, lineHeight: 29, color: colors.ink, marginTop: 6, marginBottom: 6 },
   hit: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, gap: 4 },
   hitText: { fontSize: 16, lineHeight: 24, color: colors.inkSoft },
+  cont: { fontSize: 15, lineHeight: 22, color: colors.inkSoft, fontStyle: 'italic' },
+  seguir: { alignSelf: 'flex-start', paddingVertical: 4 },
+  seguirText: { fontSize: 15, color: colors.olive },
 });

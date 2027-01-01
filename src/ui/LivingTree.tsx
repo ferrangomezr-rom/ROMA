@@ -13,7 +13,7 @@ import Animated, {
 import Svg, { Circle, Ellipse, G, Line, Path } from 'react-native-svg';
 
 import { BranchState, MemoryMark } from '@/lib/tree';
-import { buildRootMarks, buildTree, hitTestTree, SHORT_LABELS, TreeHitTarget, VB_H, VB_W } from '@/lib/treeShape';
+import { buildRootMarks, buildTree, hitTestTree, SHORT_LABELS, GROUP_LABELS, mapAreaOf, TreeHitTarget, VB_H, VB_W } from '@/lib/treeShape';
 import { serif } from '@/lib/theme';
 
 export const TREE_BG = '#0b0b0d';
@@ -561,6 +561,32 @@ export function LivingTree({
         })}
       </View>
 
+      {/* Vista de lejos: el área del Mapa a la que pertenece cada pareja */}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {GROUP_LABELS.map((g) => {
+          const labelW = Math.max(76, 88 * scale);
+          const rawLeft = g.side < 0 ? g.x * scale - labelW : g.x * scale;
+          return (
+            <Text
+              key={'group-' + g.mapId}
+              numberOfLines={1}
+              style={{
+                position: 'absolute',
+                top: g.y * scale - 7,
+                left: Math.max(2, Math.min(w - labelW - 2, rawLeft)),
+                width: labelW,
+                fontSize: Math.max(8.5, 8.8 * scale),
+                letterSpacing: 1,
+                textTransform: 'uppercase',
+                color: 'rgba(214, 200, 174, 0.62)',
+                textAlign: g.side < 0 ? 'right' : 'left',
+              }}>
+              {g.name}
+            </Text>
+          );
+        })}
+      </View>
+
       {/* Capa táctil sobre todo el árbol */}
       <Pressable
         accessibilityRole="none"
@@ -586,7 +612,7 @@ export function LivingTree({
             accessible
             pointerEvents="none"
             accessibilityRole="button"
-            accessibilityLabel={'Rama ' + (SHORT_LABELS[b.areaId] ?? b.areaId)}
+            accessibilityLabel={'Rama ' + (SHORT_LABELS[b.areaId] ?? b.areaId) + (mapAreaOf(b.areaId) ? '. Área ' + mapAreaOf(b.areaId)!.name : '')}
             style={{
               position: 'absolute',
               left: b.tip.x * scale - 22,
