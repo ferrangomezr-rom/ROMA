@@ -3,7 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Screen, text } from '@/ui/ui';
+import { Button, PageHeader, Screen, text } from '@/ui/ui';
 import { deleteAll, exportAll } from '@/lib/db';
 import { localDateOf } from '@/lib/dates';
 import { colors } from '@/lib/theme';
@@ -31,7 +31,7 @@ export default function Ajustes() {
         file.create();
         file.write(json);
         if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Exportar ROM Compañero' });
+          await Sharing.shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Exportar ROMA' });
         }
         if (file.exists) file.delete();
       }
@@ -53,8 +53,7 @@ export default function Ajustes() {
 
   return (
     <Screen>
-      <Text style={text.brand}>ROM Compañero</Text>
-      <Text style={text.h1}>Ajustes</Text>
+      <PageHeader title="Ajustes" />
 
       <View style={styles.block}>
         <Text style={text.h2}>Privacidad</Text>

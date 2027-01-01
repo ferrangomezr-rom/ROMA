@@ -3,8 +3,10 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Screen, text } from '@/ui/ui';
-import { Entry, getWeekWord, listJournalInRoom, listJournalInRoomWithProposed, listRooms, setWeekWord } from '@/lib/db';
+import { Entry, getWeekWord, listJournalInRoom, listRooms, listTreeEntries, setWeekWord } from '@/lib/db';
+import { entryTime, sortByTime } from '@/lib/tree';
 import { formatDay, formatTime, formatWeek, localDateOf, weekStartOf } from '@/lib/dates';
+import { savedHaptic } from '@/lib/motion';
 import { colors, serif } from '@/lib/theme';
 
 export default function Area() {
@@ -15,21 +17,31 @@ export default function Area() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [word, setWord] = useState('');
   const [savedWord, setSavedWord] = useState('');
+  const [error, setError] = useState('');
   const week = weekStartOf(localDateOf(new Date()));
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
         if (!id) return;
+        try {
         const [rooms, list, w] = await Promise.all([
           listRooms(),
-          desde === 'arbol' ? listJournalInRoomWithProposed(id) : listJournalInRoom(id),
+          desde === 'arbol'
+            ? listTreeEntries().then((all) =>
+                sortByTime(all.filter((e) => e.roomIds.includes(id) || e.proposedRoomIds.includes(id))),
+              )
+            : listJournalInRoom(id),
           getWeekWord(id, week),
         ]);
         setName(rooms.find((r) => r.id === id)?.name ?? '');
         setEntries(list);
         setWord(w?.text ?? '');
         setSavedWord(w?.text ?? '');
+        setError('');
+        } catch {
+          setError('No se ha podido abrir esta área. Vuelve atrás e inténtalo otra vez.');
+        }
       })();
     }, [id, week, desde]),
   );
@@ -37,6 +49,7 @@ export default function Area() {
   async function saveWord() {
     if (!id) return;
     await setWeekWord(id, week, word);
+    savedHaptic();
     setSavedWord(word.trim());
     setWord(word.trim());
   }
@@ -69,6 +82,7 @@ export default function Area() {
         </View>
       </View>
 
+      {error ? <Text style={[text.body, { marginTop: 16, color: colors.terracottaInk }]}>{error}</Text> : null}
       <Text style={[text.h2, { marginTop: 28, marginBottom: 4 }]}>Registros</Text>
       {entries.length === 0 ? (
         <Text style={[text.small, { marginTop: 8 }]}>{fromTree ? 'Todavía no has contado nada de esta rama.' : 'Todavía no hay registros situados aquí.'}</Text>
@@ -77,7 +91,9 @@ export default function Area() {
         <Link key={e.id} href={{ pathname: '/entrada/[id]', params: { id: e.id } }} asChild>
           <Pressable style={styles.entry} accessibilityRole="button">
             <Text style={text.small}>
-              {formatDay(e.localDate)} · {formatTime(e.occurredAt)}
+              {e.kind === 'map_word'
+                ? `${formatDay(localDateOf(new Date(entryTime(e))))} · ${formatTime(entryTime(e))}  ·  del Mapa`
+                : `${formatDay(e.localDate)} · ${formatTime(e.occurredAt)}`}
               {fromTree && id && e.proposedRoomIds.includes(id) ? '  ·  área propuesta, sin confirmar' : ''}
             </Text>
             <Text style={styles.entryText} numberOfLines={6}>
@@ -96,8 +112,8 @@ const styles = StyleSheet.create({
     marginTop: 18,
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
+    borderColor: 'rgba(232, 201, 138, 0.22)',
+    borderRadius: 18,
     padding: 16,
   },
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

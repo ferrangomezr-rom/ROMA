@@ -3,7 +3,9 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TextInputInstance } from 'react-native';
 
-import { Button, RoomPicker, Screen, text } from '@/ui/ui';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+
+import { Button, PageHeader, RoomPicker, Screen, text } from '@/ui/ui';
 import { ProposalChips, ProvenancePicker } from '@/ui/chips';
 import { PlaceField } from '@/ui/place';
 import { proposeAreas } from '@/lib/areas';
@@ -11,6 +13,7 @@ import {
   confirmProposedRoom,
   createJournal,
   dismissProposedRoom,
+  continuationsOf,
   Entry,
   listJournal,
   listRooms,
@@ -19,7 +22,8 @@ import {
   PROVENANCE_LABELS,
   Room,
 } from '@/lib/db';
-import { formatDay, formatTime } from '@/lib/dates';
+import { formatDateTime, formatDay, formatTime } from '@/lib/dates';
+import { savedHaptic, useReduceMotion } from '@/lib/motion';
 import { colors, serif } from '@/lib/theme';
 
 export default function Diario() {
@@ -36,6 +40,9 @@ export default function Diario() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState<string | null>(null);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const reduceMotion = useReduceMotion();
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +83,9 @@ export default function Diario() {
       setTypeOpen(false);
       setPlace(null);
       setJustSaved(proposed.length ? id : null);
+      savedHaptic();
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 2200);
       await load();
     } catch {
       setError('No se ha podido guardar. Tu texto sigue aquí.');
@@ -103,17 +113,18 @@ export default function Diario() {
 
   return (
     <Screen>
-      <Text style={text.brand}>ROMA</Text>
-      <Text style={text.h1}>Hoy</Text>
+      <PageHeader title="Hoy" />
 
-      <View style={styles.card}>
+      <View style={[styles.card, focused && styles.cardFocused]}>
         <TextInput
           ref={inputRef}
           value={draft}
           onChangeText={setDraft}
           multiline
-          placeholder="Escribe lo que ha pasado, como lo contarías."
-          placeholderTextColor={colors.muted}
+          placeholder="Escribe o dicta lo que ha pasado, como lo contarías."
+          placeholderTextColor="rgba(163, 154, 139, 0.62)"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           style={styles.input}
           textAlignVertical="top"
           accessibilityLabel="Nuevo registro"
@@ -137,6 +148,15 @@ export default function Diario() {
         <PlaceField value={place} onChange={setPlace} />
 
         <View style={styles.actions}>
+          {savedFlash ? (
+            <Animated.Text
+              entering={reduceMotion ? undefined : FadeIn.duration(240)}
+              exiting={reduceMotion ? undefined : FadeOut.duration(400)}
+              style={styles.saved}
+              accessibilityLiveRegion="polite">
+              Guardado
+            </Animated.Text>
+          ) : null}
           <Button label="Guardar" onPress={save} disabled={!draft.trim() || saving} />
         </View>
       </View>
@@ -144,7 +164,7 @@ export default function Diario() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       {groups.length === 0 && !error ? (
-        <Text style={[text.small, { marginTop: 28 }]}>Todavía no hay registros. Escribe cuando quieras.</Text>
+        <Text style={[text.small, { marginTop: 28 }]}>Todavía no hay nada escrito. Cuando quieras, cuenta algo arriba: una frase basta.</Text>
       ) : null}
 
       {groups.map((g) => (
@@ -163,6 +183,12 @@ export default function Diario() {
                   <Text style={styles.entryText} numberOfLines={6}>
                     {e.text}
                   </Text>
+                  {continuationsOf(e).map((c) => (
+                    <View key={c.id} style={styles.continuation}>
+                      <Text style={text.small}>{formatDateTime(c.at)}</Text>
+                      <Text style={styles.continuationText}>{c.text}</Text>
+                    </View>
+                  ))}
                 </Pressable>
               </Link>
               {e.proposedRoomIds.length ? (
@@ -191,11 +217,12 @@ const styles = StyleSheet.create({
     marginTop: 18,
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
+    borderColor: 'rgba(232, 201, 138, 0.16)',
+    borderRadius: 20,
     padding: 16,
     gap: 10,
   },
+  cardFocused: { borderColor: 'rgba(232, 201, 138, 0.44)' },
   input: {
     minHeight: 150,
     fontFamily: serif,
@@ -205,9 +232,10 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  placeToggle: { alignSelf: 'flex-start', paddingVertical: 4 },
+  placeToggle: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   placeText: { fontSize: 14, color: colors.olive },
-  actions: { alignItems: 'flex-end' },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14 },
+  saved: { fontFamily: serif, fontSize: 15, color: colors.gold, letterSpacing: 0.5 },
   error: { marginTop: 16, color: colors.terracottaInk, fontSize: 14 },
   group: { marginTop: 28 },
   day: { fontFamily: serif, fontSize: 19, color: colors.ink, marginBottom: 6 },
@@ -217,4 +245,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.line,
   },
   entryText: { fontSize: 16, lineHeight: 24, color: colors.inkSoft },
+  continuation: { marginTop: 8, marginLeft: 4, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: colors.goldLine, gap: 2 },
+  continuationText: { fontSize: 15.5, lineHeight: 23, color: colors.ink },
 });

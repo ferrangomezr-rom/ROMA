@@ -463,6 +463,37 @@ export async function listJournalInRoomWithProposed(roomId: string): Promise<Ent
   return out;
 }
 
+/** Todo lo guardado en el Diario y en el Mapa. Solo lectura, mismo esquema y cifrado. */
+export async function listTreeEntries(): Promise<Entry[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<EntryRow>(
+    "SELECT * FROM entry WHERE kind IN ('journal', 'map_word') ORDER BY occurred_at DESC",
+  );
+  const out: Entry[] = [];
+  for (const row of rows) out.push(await toEntry(db, row));
+  return out;
+}
+
+export type StoredMemory = { id: string; title: string; content: string; at: string };
+
+/** Memorias guardadas en la tabla reservada, si las hay. Solo lectura. */
+export async function listStoredMemories(): Promise<StoredMemory[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: string; data_enc: string; created_at: string; updated_at: string }>(
+    'SELECT id, data_enc, created_at, updated_at FROM memory ORDER BY created_at DESC',
+  );
+  const out: StoredMemory[] = [];
+  for (const row of rows) {
+    try {
+      const data = JSON.parse(await decryptText(row.data_enc)) as MemoryData;
+      out.push({ id: row.id, title: data.title ?? '', content: data.content ?? '', at: row.updated_at || row.created_at });
+    } catch {
+      // Una memoria ilegible no impide mostrar el resto.
+    }
+  }
+  return out;
+}
+
 export async function getEntry(id: string): Promise<Entry | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<EntryRow>('SELECT * FROM entry WHERE id = ?', id);
@@ -581,6 +612,32 @@ export async function dismissProposedRoom(entryId: string, roomId: string): Prom
   );
 }
 
+/** Continuación de un registro: una nota añadida después, con su fecha. El original no cambia. */
+export type Continuation = { id: string; text: string; at: string };
+
+/** Lee las continuaciones guardadas en extensions.continuations (cifrado junto al registro). */
+export function continuationsOf(e: Pick<Entry, 'extensions'> | null | undefined): Continuation[] {
+  const raw = e?.extensions?.continuations;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c): c is Continuation => !!c && typeof c === 'object' && typeof (c as Continuation).text === 'string' && typeof (c as Continuation).at === 'string')
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+/** Añade una continuación con la fecha de ahora. Conserva el texto original, sus áreas y su procedencia. */
+export async function addContinuation(entryId: string, text: string): Promise<Continuation | null> {
+  const clean = text.trim();
+  if (!clean) return null;
+  const db = await getDb();
+  const current = await getEntry(entryId);
+  if (!current) return null;
+  const item: Continuation = { id: newId(), text: clean, at: new Date().toISOString() };
+  const next = { ...(current.extensions ?? {}), continuations: [...continuationsOf(current), item] };
+  const enc = await encryptText(JSON.stringify(next));
+  await db.runAsync('UPDATE entry SET extensions_enc = ? WHERE id = ?', enc, entryId);
+  return item;
+}
+
 export async function listRevisions(entryId: string): Promise<Revision[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ id: string; text_enc: string; room_ids_enc: string | null; changed_at: string }>(
@@ -614,6 +671,88 @@ export async function deleteEntry(id: string): Promise<void> {
     await db.runAsync('DELETE FROM entry WHERE id = ?', id);
     await dropPlaceIfUnused(db, row?.place_id ?? null);
   });
+}
+
+type RawRow = Record<string, string | number | null>;
+
+/**
+ * Copia en memoria de un registro recién borrado, para poder deshacer.
+ * No cambia el esquema: guarda las filas tal cual (siguen cifradas) y desaparece al cerrar la app.
+ */
+export type DeletedEntrySnapshot = {
+  entry: RawRow;
+  revisions: RawRow[];
+  rooms: RawRow[];
+  annotationLinks: RawRow[];
+  memoryLinks: RawRow[];
+  activities: RawRow[];
+  place: RawRow | null;
+  placeMemoryLinks: RawRow[];
+  placeActivities: RawRow[];
+};
+
+let lastDeleted: DeletedEntrySnapshot | null = null;
+
+export function hasDeletedEntry(): boolean {
+  return lastDeleted !== null;
+}
+
+export function forgetDeletedEntry() {
+  lastDeleted = null;
+}
+
+/** Borra un registro guardando antes una copia para «Deshacer». */
+export async function deleteEntryWithUndo(id: string): Promise<boolean> {
+  const db = await getDb();
+  const entry = await db.getFirstAsync<RawRow>('SELECT * FROM entry WHERE id = ?', id);
+  if (!entry) return false;
+  const placeId = (entry.place_id as string | null) ?? null;
+  const snap: DeletedEntrySnapshot = {
+    entry,
+    revisions: await db.getAllAsync<RawRow>('SELECT * FROM entry_revision WHERE entry_id = ?', id),
+    rooms: await db.getAllAsync<RawRow>('SELECT * FROM entry_room WHERE entry_id = ?', id),
+    annotationLinks: await db.getAllAsync<RawRow>('SELECT * FROM annotation_entry WHERE entry_id = ?', id),
+    memoryLinks: await db.getAllAsync<RawRow>('SELECT * FROM memory_link WHERE entry_id = ?', id),
+    activities: await db.getAllAsync<RawRow>('SELECT * FROM detected_activity WHERE entry_id = ?', id),
+    place: placeId ? await db.getFirstAsync<RawRow>('SELECT * FROM place WHERE id = ?', placeId) : null,
+    placeMemoryLinks: placeId ? await db.getAllAsync<RawRow>('SELECT * FROM memory_link WHERE place_id = ?', placeId) : [],
+    placeActivities: placeId ? await db.getAllAsync<RawRow>('SELECT id, place_id FROM detected_activity WHERE place_id = ?', placeId) : [],
+  };
+  await deleteEntry(id);
+  lastDeleted = snap;
+  return true;
+}
+
+async function insertRaw(db: SQLite.SQLiteDatabase, table: string, row: RawRow) {
+  const cols = Object.keys(row);
+  await db.runAsync(
+    `INSERT OR IGNORE INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+    cols.map((c) => row[c]),
+  );
+}
+
+/** Recupera el último registro borrado con «Deshacer», con sus áreas, versiones y lugar. */
+export async function restoreDeletedEntry(): Promise<boolean> {
+  const snap = lastDeleted;
+  if (!snap) return false;
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    if (snap.place) await insertRaw(db, 'place', snap.place);
+    await insertRaw(db, 'entry', snap.entry);
+    for (const r of snap.revisions) await insertRaw(db, 'entry_revision', r);
+    for (const r of snap.rooms) await insertRaw(db, 'entry_room', r);
+    for (const r of snap.annotationLinks) await insertRaw(db, 'annotation_entry', r);
+    for (const r of snap.activities) await insertRaw(db, 'detected_activity', r);
+    for (const r of snap.memoryLinks) await insertRaw(db, 'memory_link', r);
+    if (snap.place) {
+      for (const r of snap.placeMemoryLinks) await insertRaw(db, 'memory_link', r);
+      for (const r of snap.placeActivities) {
+        await db.runAsync('UPDATE detected_activity SET place_id = ? WHERE id = ?', snap.place.id as string, r.id as string);
+      }
+    }
+  });
+  lastDeleted = null;
+  return true;
 }
 
 /** Palabra de la semana por área: un registro map_word con local_date = lunes de esa semana. */

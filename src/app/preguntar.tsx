@@ -2,7 +2,7 @@ import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Screen, text } from '@/ui/ui';
+import { Button, PageHeader, Screen, text } from '@/ui/ui';
 import { Entry, listJournal, listRooms, Room } from '@/lib/db';
 import { answerQuestion, RecallAnswer } from '@/lib/recall';
 import { colors, serif } from '@/lib/theme';
@@ -15,13 +15,20 @@ export default function Preguntar() {
   const [asked, setAsked] = useState('');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [error, setError] = useState('');
+  const [focused, setFocused] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
-        const [e, r] = await Promise.all([listJournal(), listRooms()]);
-        setEntries(e);
-        setRooms(r);
+        try {
+          const [e, r] = await Promise.all([listJournal(), listRooms()]);
+          setEntries(e);
+          setRooms(r);
+          setError('');
+        } catch {
+          setError('No se han podido abrir tus datos en este móvil. Cierra ROMA y vuelve a abrirla.');
+        }
       })();
     }, []),
   );
@@ -36,17 +43,21 @@ export default function Preguntar() {
 
   return (
     <Screen>
-      <Text style={text.brand}>ROMA</Text>
-      <Text style={text.h1}>Preguntar</Text>
-      <Text style={[text.body, { marginTop: 8 }]}>Pregunta por lo que registraste. ROMA busca en tu Diario, solo en este móvil.</Text>
+      <PageHeader
+        title="Preguntar"
+        subtitle="Pregunta con tus palabras por lo que registraste. ROMA busca en tu Diario, solo en este móvil."
+      />
 
-      <View style={styles.card}>
+      {error ? <Text style={[text.body, { marginTop: 16, color: colors.terracottaInk }]}>{error}</Text> : null}
+      <View style={[styles.card, focused && styles.cardFocused]}>
         <TextInput
           value={question}
           onChangeText={setQuestion}
           multiline
           placeholder="Por ejemplo: ¿qué hice ayer?"
-          placeholderTextColor={colors.muted}
+          placeholderTextColor="rgba(163, 154, 139, 0.62)"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           style={styles.input}
           textAlignVertical="top"
           accessibilityLabel="Tu pregunta"
@@ -97,11 +108,12 @@ const styles = StyleSheet.create({
     marginTop: 18,
     backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
+    borderColor: 'rgba(232, 201, 138, 0.22)',
+    borderRadius: 18,
     padding: 16,
     gap: 10,
   },
+  cardFocused: { borderColor: 'rgba(232, 201, 138, 0.44)' },
   input: { minHeight: 80, fontFamily: serif, fontSize: 18, lineHeight: 27, color: colors.ink, padding: 0 },
   actions: { alignItems: 'flex-end' },
   examples: { marginTop: 18, gap: 8, alignItems: 'flex-start' },

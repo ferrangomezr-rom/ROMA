@@ -1,153 +1,208 @@
 # ROMA
 
-ROMA es un compañero con memoria. No es una red social, ni un diario que te empuja a escribir cada día, ni un entrenador que te pone notas. Es un «cerebro» que guarda lo que tú le cuentas y, cuando se lo pides, te ayuda a recordarlo.
+ROMA es un compañero con memoria. Sirve para contar, con tus palabras, lo que ha pasado, y para volver a encontrarlo cuando lo necesites.
 
-Esta aplicación móvil es la **primera puerta** de ROMA. Por ahora vive en el teléfono, funciona sin cuenta y sin servidor, y está pensada para abrirse con **Expo Go**.
-
-El primer uso real se llama **RECORDAR**: poder preguntar, con tus palabras, qué hiciste, cuándo fue la última vez, o cómo estabas un día concreto, y recibir solo lo que tú registraste.
+Esta versión es la **v7** de la app móvil. Está hecha con **Expo SDK 58** y **Expo Router**. Vive en el teléfono, funciona sin cuenta y sin servidor, y se puede probar con **Expo Go**.
 
 ---
 
-## Qué es ROMA, en pocas ideas
+## Qué es ROMA
 
-ROMA acompaña. No dirige. Estas son las reglas que dan forma al código:
+ROMA acompaña. Aparece cuando tú la abres.
 
-- **Aparece solo cuando la llamas.** No hay avisos que te reclamen atención, ni un feed, ni un «vuelve mañana».
-- **Cada registro guarda su procedencia.** Un texto no es solo texto. Puede ser un **hecho**, un **recuerdo**, una **interpretación**, una **hipótesis**, una **expectativa** o una **decisión**. Así, más adelante, ROMA no mezclará lo que ocurrió con lo que pensaste o esperabas.
-- **Las habitaciones (áreas) se conectan solo con permiso.** ROMA puede *proponer* un área a partir de tus palabras. Esa propuesta no cuenta en el Mapa hasta que tú la aceptas. Si no tocas nada, el registro queda sin clasificar.
-- **Sin rachas, sin puntuaciones, sin diagnósticos.** El árbol vivo brilla o se apaga según lo que hayas contado; no te evalúa. ROMA no te dice si estás bien o mal.
-- **Nunca pide más atención de la que devuelve.** Preguntar, situar un área o añadir un lugar son opciones. Nada es obligatorio para guardar.
-- **Todo es gratuito y local.** Los textos se guardan en el teléfono, cifrados con **AES-256-GCM**. La llave de ese cifrado vive en el llavero del sistema, a través de `expo-secure-store`. La app no envía tus registros a ningún servidor.
+- **Cuéntame** es la puerta más corta: escribes o dictas, guardas, y vuelves al árbol.
+- **El Diario** guarda tus registros y permite seguir un relato más tarde, con una continuación fechada.
+- **Preguntar** busca en lo que tú registraste. Entiende preguntas como «¿Qué hice ayer?» o «¿Cuándo fue la última vez…?».
+- **El Mapa** muestra doce áreas de vida. ROMA puede *proponer* un área a partir de tus palabras. Esa propuesta cuenta cuando tú la aceptas.
+- **Ajustes** explica la privacidad, permite exportar una copia y borrar todos los datos de este móvil.
 
-Hay doce áreas de vida, que en el código se llaman *rooms* o habitaciones:
+Hay doce áreas:
 
-1. Familiar  
-2. Social, amistades y comunidad  
-3. Voluntariado y servicio  
-4. Personal  
-5. Mental / casa interior  
-6. Física y salud  
-7. Intelectual  
-8. Creativa  
-9. Espiritual  
-10. Deportiva / movimiento / juego  
-11. Económica / recursos  
-12. Oficios y profesiones  
+1. Familiar
+2. Social, amistades y comunidad
+3. Voluntariado y servicio
+4. Personal
+5. Mental / casa interior
+6. Física y salud
+7. Intelectual
+8. Creativa
+9. Espiritual
+10. Deportiva / movimiento / juego
+11. Económica / recursos
+12. Oficios y profesiones
+
+Cada registro puede llevar una procedencia: hecho, recuerdo, interpretación, hipótesis, expectativa o decisión. Así se distingue lo que ocurrió de lo que pensaste o esperabas.
 
 ---
 
-## Cómo abrirla con Expo Go
+## El árbol vivo
 
-Hace falta un ordenador con Node.js, y un teléfono con la app **Expo Go** instalada (App Store o Google Play). El teléfono y el ordenador deben poder verse en la misma red, o usar el túnel que ofrece Expo.
+Al abrir ROMA ves un árbol sobre fondo oscuro. Es la pantalla de inicio.
 
-En la carpeta del proyecto:
+- El **núcleo** y el botón **Cuéntame** abren la hoja para escribir o dictar.
+- Cada **rama** es un área de vida. Si has contado algo de esa área hace poco, la rama brilla en dorado. Con los días, el brillo baja con suavidad hasta un plateado tenue. El árbol refleja lo que has contado; no pone notas ni rachas.
+- Un **brote** en la punta indica un registro reciente en esa rama.
+- Las **raíces** guardan la memoria: al tocarlas entras en la lista de todo lo que has guardado.
+
+Cuando guardas en Cuéntame, la app vuelve **directamente al árbol**. Allí aparece un aviso breve, por ejemplo «Guardado en Cuerpo», y las ramas de ese registro se encienden. Desde el aviso puedes tocar **Cambiar** (áreas o tipo de registro) o **Seguir** (abrir el Diario para añadir una continuación). Si no tocas nada, el aviso se retira solo.
+
+En el Diario, cada registro puede tener **continuaciones**: notas añadidas después, cada una con su fecha. El texto original se queda como estaba.
+
+---
+
+## Cómo probarla con Expo Go
+
+Hace falta:
+
+- Un ordenador con [Node.js](https://nodejs.org/) instalado.
+- Un teléfono con la app **Expo Go** (App Store o Google Play).
+- Que el teléfono y el ordenador puedan verse, en la misma red o con el túnel de Expo.
+
+1. Clona o descarga este repositorio y entra en su carpeta.
+2. Instala las piezas que necesita la app:
 
 ```bash
 npm install
+```
+
+3. Arranca el proyecto:
+
+```bash
 npx expo start
 ```
 
-Se abrirá una página o una terminal con un código QR. Ábrelo con la cámara (iPhone) o con Expo Go (Android). La app se carga en el teléfono.
+4. En la terminal o en la página que se abre verás un código QR. Ábrelo con la cámara (iPhone) o con Expo Go (Android). La app se carga en el teléfono.
 
-No hace falta crear una cuenta de Expo para probar este prototipo en Expo Go. Tampoco hace falta Xcode ni Android Studio.
+Para esta prueba en Expo Go no hace falta crear una cuenta de Expo, ni Xcode, ni Android Studio.
 
 Si algo no arranca, el mensaje de la terminal suele decir qué falta. Lo más habitual es no haber ejecutado `npm install` después de clonar el repositorio.
 
+En el teléfono puedes:
+
+1. Abrir ROMA y mirar el árbol.
+2. Tocar **Cuéntame**, escribir una frase y pulsar **Guardar**.
+3. Ver el aviso en el árbol y, si quieres, tocar **Seguir** para añadir una continuación en el Diario.
+4. Entrar en **Preguntar** y escribir «¿Qué hice hoy?».
+
 ---
 
-## Mapa de carpetas y archivos
+## Dónde se guardan los datos
+
+Los datos se guardan **cifrados solo en el móvil**.
+
+- Los textos van a una base local en el teléfono, cifrados con **AES-256-GCM**.
+- La llave de ese cifrado vive en el llavero del sistema, a través de `expo-secure-store`.
+- La app no envía tus registros a ningún servidor de ROMA.
+- Si dictas, lo haces con el micrófono del teclado del teléfono.
+- El lugar es opcional. La ubicación solo se consulta si tocas «Usar mi ubicación», y se guarda una zona aproximada.
+
+En **Ajustes** puedes exportar una copia. Ese archivo ya no va cifrado: guárdalo con cuidado. También puedes borrar todos los datos de este móvil, incluida la llave.
+
+---
+
+## Estructura de carpetas principal
 
 Piensa en el proyecto como una casa pequeña. En la puerta están los papeles de configuración. Dentro, las pantallas. Detrás, la memoria y las reglas.
 
-### En la raíz (la puerta)
+```
+ROMA/
+├── app.json              Carné de la app (nombre, icono, Expo)
+├── package.json          Piezas que necesita y comandos para arrancarla
+├── package-lock.json     Versiones exactas de esas piezas
+├── tsconfig.json         Cómo TypeScript lee el código
+├── metro.config.js       Ajuste para revisar también en el navegador
+├── .gitignore            Lo que Git no debe guardar
+├── assets/               Iconos e imágenes
+├── scripts/              Script de la plantilla de Expo
+└── src/
+    ├── app/              Pantallas (cada archivo es una ruta)
+    ├── lib/              Memoria, cifrado, árbol y búsqueda
+    └── ui/               Piezas visuales que se reutilizan
+```
 
-| Archivo | Qué hace, en palabras llanas |
+### En la raíz
+
+| Archivo o carpeta | Qué hace, en palabras llanas |
 | --- | --- |
-| `package.json` | La lista de piezas que necesita la app (Expo, el cifrado, la base de datos local) y los comandos para arrancarla. |
-| `package-lock.json` | La misma lista, pero con las versiones exactas. Sirve para que otra persona instale lo mismo. |
-| `app.json` | El carné de la app: nombre, icono, orientación vertical, y los permisos que Expo necesita (base de datos local, llavero, compartir archivos). |
-| `tsconfig.json` | Cómo TypeScript lee el código. El atajo `@/` apunta a la carpeta `src/`. |
-| `metro.config.js` | Un ajuste pequeño para poder revisar la app también en el navegador. |
-| `.gitignore` | Lo que Git no debe guardar: dependencias, carpetas temporales de Expo, archivos de entorno. |
-| `LICENSE` | La licencia MIT de la plantilla de Expo. |
-| `assets/` | Iconos e imágenes de la app. |
-| `scripts/reset-project.js` | Un script de la plantilla de Expo. Este prototipo no lo necesita para funcionar. |
-| `.vscode/` | Recomendaciones del editor, no de la app. |
+| `package.json` | Lista Expo, el cifrado, la base de datos local y los comandos `npm install` / `npx expo start`. |
+| `app.json` | Nombre **ROMA**, orientación vertical, tema oscuro y permisos de base de datos, llavero y compartir archivos. |
+| `tsconfig.json` | El atajo `@/` apunta a la carpeta `src/`. |
+| `assets/` | Icono, pantalla de arranque e imágenes de la app. |
+| `AGENTS.md` | Notas para herramientas de programación. La app funciona sin este archivo. |
 
 ### `src/app` — las pantallas
 
-En Expo Router, **cada archivo de esta carpeta es una pantalla**. El nombre del archivo es la ruta.
+En Expo Router, **cada archivo de esta carpeta es una pantalla**.
 
 | Archivo | Pantalla |
 | --- | --- |
-| `src/app/_layout.tsx` | El marco común: fondo de papel y navegación sin cabecera. |
-| `src/app/index.tsx` | La casa: el árbol vivo, el botón «Cuéntame» y los enlaces a Diario, Preguntar, Mapa y Ajustes. |
-| `src/app/diario.tsx` | Escribir o dictar lo que ha pasado, elegir procedencia, situar áreas y guardar. |
-| `src/app/preguntar.tsx` | RECORDAR: escribes una pregunta y ves lo que ROMA encuentra en tu Diario. |
-| `src/app/mapa.tsx` | Las doce áreas, con la palabra de la semana y cuántos registros hay en cada una. |
-| `src/app/area/[id].tsx` | Una sola área: su palabra de la semana y los registros que le pertenecen. |
-| `src/app/entrada/[id].tsx` | Un registro concreto: editarlo, confirmar áreas propuestas, ver versiones anteriores o borrarlo. |
-| `src/app/ajustes.tsx` | Privacidad, exportar una copia y borrar todos los datos de este móvil. |
+| `src/app/_layout.tsx` | El marco común: fondo oscuro y navegación sin cabecera. |
+| `src/app/index.tsx` | El árbol vivo, Cuéntame, y los enlaces a Diario, Preguntar, Mapa y Ajustes. |
+| `src/app/cuentame.tsx` | Escribir o dictar y guardar. Al guardar se vuelve al árbol. |
+| `src/app/diario.tsx` | El Diario: nuevo registro, lista por días y continuaciones. |
+| `src/app/entrada/[id].tsx` | Un registro: editarlo, seguir contando, ver versiones o borrarlo. |
+| `src/app/preguntar.tsx` | Preguntar con tus palabras por lo que registraste. |
+| `src/app/mapa.tsx` | Las doce áreas, con la palabra de la semana. |
+| `src/app/area/[id].tsx` | Una sola área: su palabra y los registros que le pertenecen. |
+| `src/app/memoria.tsx` | Las raíces: todo lo guardado, con un buscador. |
+| `src/app/ajustes.tsx` | Privacidad, exportar una copia y borrar los datos de este móvil. |
 
 ### `src/lib` — la memoria y las reglas
 
-Aquí no hay pantallas. Hay el trabajo silencioso.
-
 | Archivo | Qué hace |
 | --- | --- |
-| `src/lib/db.ts` | El **modelo de datos**. Abre una base SQLite en el teléfono, crea las tablas, guarda registros cifrados, áreas, lugares, historial de cambios, exportación y borrado. Aquí están las doce áreas y las seis procedencias. |
-| `src/lib/crypto.ts` | El **cifrado**. Genera una llave de 32 bytes, la guarda en `expo-secure-store` y cifra o descifra textos con AES-256-GCM. Si se borra la llave, lo que quedara cifrado deja de poder leerse. |
-| `src/lib/recall.ts` | El **intérprete local de Preguntar**. No usa inteligencia artificial en la nube ni red. Entiende franjas de tiempo («ayer», «esta mañana», «la semana pasada»), «la última vez», palabras clave, áreas, lugares y tipos de procedencia, en español y, de forma básica, en catalán. Solo busca en lo que tú registraste. |
-| `src/lib/areas.ts` | Un diccionario local de palabras, en español y catalán, para **proponer** hasta tres áreas. Solo propone. Nunca clasifica sola. |
-| `src/lib/tree.ts` | El **estado del árbol vivo**: cuánto brilla cada rama, si hay un brote (una palabra nueva en esa área) y cuánto han crecido las raíces. Sin puntuaciones visibles. |
-| `src/lib/treeShape.ts` | La **forma** del árbol: tronco, raíces y doce ramas, siempre iguales, dibujadas por código. |
-| `src/lib/dates.ts` | Fechas en lenguaje cercano: «Hoy», «Ayer», la semana que empieza el lunes. |
-| `src/lib/theme.ts` | Colores de papel, tinta y oliva, y la letra serif. |
+| `src/lib/db.ts` | Abre la base SQLite, guarda registros cifrados, áreas, lugares, continuaciones, exportación y borrado. |
+| `src/lib/crypto.ts` | Crea la llave, la guarda en el llavero y cifra o descifra textos. |
+| `src/lib/recall.ts` | El intérprete local de Preguntar. Busca solo en este móvil. |
+| `src/lib/areas.ts` | Diccionario local para *proponer* áreas. Tú decides si las aceptas. |
+| `src/lib/tree.ts` | El brillo de cada rama, los brotes y el crecimiento de las raíces. |
+| `src/lib/treeShape.ts` | La forma del árbol: núcleo, raíces y doce ramas. |
+| `src/lib/savedNotice.ts` | El aviso breve que el árbol muestra al volver de Cuéntame. |
+| `src/lib/dates.ts` | Fechas en lenguaje cercano: «Hoy», «Ayer», la semana. |
+| `src/lib/theme.ts` | Colores oscuros, dorado cálido y letra serif. |
+| `src/lib/motion.ts` | Vibración suave y respeto a «Reducir movimiento». |
 
 ### `src/ui` — piezas que se reutilizan
 
 | Archivo | Qué hace |
 | --- | --- |
-| `src/ui/LivingTree.tsx` | Dibuja el árbol en la pantalla de inicio: ramas plateadas o doradas según el brillo, un halo que respira, y toques para entrar en cada área. |
-| `src/ui/ui.tsx` | El marco de las pantallas claras, la barra de abajo, el selector de áreas y los botones. |
-| `src/ui/chips.tsx` | Las propuestas de área (aceptar o quitar) y el selector de procedencia. |
-| `src/ui/place.tsx` | El lugar opcional. La ubicación solo se consulta si tocas «Usar mi ubicación», y se guarda una zona aproximada, no el punto exacto. |
+| `src/ui/LivingTree.tsx` | Dibuja el árbol: ramas, raíces, núcleo y toques. |
+| `src/ui/SavedNotice.tsx` | El aviso «Guardado en…», con Cambiar y Seguir. |
+| `src/ui/ui.tsx` | El marco de las pantallas, la barra de abajo y los botones. |
+| `src/ui/chips.tsx` | Propuestas de área y selector de procedencia. |
+| `src/ui/place.tsx` | El lugar opcional. |
 
 ---
 
 ## Cómo encaja una historia, de punta a punta
 
-1. Abres ROMA. Ves el árbol. Nadie te pide nada.
-2. Tocas **Cuéntame** o entras en **Diario**. Escribes o dictas.
-3. Si quieres, marcas áreas, el tipo de registro y un lugar. Si no, se guarda igual.
-4. Al guardar, el texto se cifra y queda en el teléfono. ROMA puede proponer áreas; tú decides.
-5. El árbol se actualiza: la rama de esa área brilla un tiempo y luego se apaga con suavidad. No hay racha que mantener.
-6. Más tarde, en **Preguntar**, escribes por ejemplo «¿Qué hice ayer?». El intérprete local busca en tu Diario y te muestra extractos, con fecha, lugar y procedencia.
-7. En **Ajustes** puedes exportar una copia (ese archivo ya no va cifrado: hay que guardarlo con cuidado) o borrar todo, incluida la llave.
+1. Abres ROMA. Ves el árbol.
+2. Tocas **Cuéntame**. Escribes o dictas y pulsas **Guardar**.
+3. Vuelves al árbol. Un aviso dice dónde quedó guardado. Las ramas se encienden.
+4. Si quieres seguir el relato, tocas **Seguir** y añades una continuación en el Diario. El original se queda igual.
+5. Más tarde, en **Preguntar**, escribes por ejemplo «¿Qué hice ayer?». ROMA busca en tu Diario y te muestra extractos.
+6. En **Ajustes** puedes exportar una copia o borrar todo de este móvil.
 
 ---
 
-## Por dónde empezar a leer
+## Por dónde empezar a leer el código
 
 Si nunca has abierto un proyecto así, este orden evita perderse:
 
-1. **Este README**, para tener el mapa.
-2. **`src/app/index.tsx`**, la pantalla que ves al abrir: el árbol y «Cuéntame».
-3. **`src/app/diario.tsx`**, donde nace un registro.
-4. **`src/lib/db.ts`**, para ver qué se guarda y cómo se llaman las cosas (registro, área, procedencia).
-5. **`src/lib/crypto.ts`**, para entender que el texto no se guarda en claro.
-6. **`src/app/preguntar.tsx`** y después **`src/lib/recall.ts`**, el corazón de RECORDAR.
-7. **`src/lib/areas.ts`**, las propuestas de área, que solo cuentan si las aceptas.
-8. **`src/app/mapa.tsx`** y **`src/app/area/[id].tsx`**, las doce habitaciones.
-9. **`src/lib/tree.ts`**, **`src/lib/treeShape.ts`** y **`src/ui/LivingTree.tsx`**, el árbol vivo.
-10. **`src/app/ajustes.tsx`**, privacidad, copia y borrado.
+1. Este README, para tener el mapa.
+2. `src/app/index.tsx`, el árbol y Cuéntame.
+3. `src/app/cuentame.tsx`, la hoja de escritura y la vuelta al árbol.
+4. `src/app/diario.tsx` y `src/app/entrada/[id].tsx`, el Diario y las continuaciones.
+5. `src/lib/db.ts`, qué se guarda y cómo se llama cada cosa.
+6. `src/lib/crypto.ts`, el cifrado en el móvil.
+7. `src/lib/tree.ts`, `src/lib/treeShape.ts` y `src/ui/LivingTree.tsx`, el árbol vivo.
+8. `src/app/preguntar.tsx` y `src/lib/recall.ts`, la búsqueda local.
+9. `src/app/ajustes.tsx`, privacidad, copia y borrado.
 
-Lee un archivo, cierra el ordenador, y vuelve al siguiente. El código está escrito para poder seguirlo así, poco a poco.
+Lee un archivo, cierra, y vuelve al siguiente.
 
 ---
 
-## Qué no es este prototipo
+## Qué incluye esta versión
 
-Este repositorio es el primer prototipo de la puerta móvil. RECORDAR busca en lo que ya está en el Diario. No hay cuenta, no hay nube de ROMA y no hay un modelo de lenguaje detrás de las preguntas. El árbol no es un juego de puntos. El Mapa no es un ranking entre áreas.
-
-Cuando este código se enseñe, la idea es poder explicar cada pieza con calma: qué guarda, qué propone, qué espera tu permiso, y qué se queda en el teléfono.
+Esta v7 es la puerta móvil de ROMA: árbol vivo, Cuéntame con vuelta directa al árbol, y continuaciones en el Diario. Preguntar busca en lo que ya está guardado en el teléfono. Los datos se quedan cifrados en el móvil.

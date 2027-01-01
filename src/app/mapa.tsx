@@ -2,7 +2,7 @@ import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Screen, text } from '@/ui/ui';
+import { PageHeader, Screen, text } from '@/ui/ui';
 import { listJournal, listRooms, listWeekWords, Room } from '@/lib/db';
 import { formatWeek, localDateOf, weekStartOf } from '@/lib/dates';
 import { colors, serif } from '@/lib/theme';
@@ -12,11 +12,13 @@ export default function Mapa() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [words, setWords] = useState<Record<string, string>>({});
   const [unplaced, setUnplaced] = useState(0);
+  const [error, setError] = useState('');
   const week = weekStartOf(localDateOf(new Date()));
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
+        try {
         const [r, entries, w] = await Promise.all([listRooms(), listJournal(), listWeekWords(week)]);
         const c: Record<string, number> = {};
         let free = 0;
@@ -28,19 +30,23 @@ export default function Mapa() {
         setCounts(c);
         setUnplaced(free);
         setWords(w);
+        setError('');
+        } catch {
+          setError('No se han podido abrir tus datos en este móvil. Cierra ROMA y vuelve a abrirla.');
+        }
       })();
     }, [week]),
   );
 
   return (
     <Screen>
-      <Text style={text.brand}>ROM Compañero</Text>
-      <Text style={text.h1}>Mapa</Text>
-      <Text style={[text.body, { marginTop: 8 }]}>
-        Una foto de tu momento, con las palabras que has puesto a cada área esta semana. ¿Qué área quieres mirar hoy?
-      </Text>
+      <PageHeader
+        title="Mapa"
+        subtitle="Una foto de tu momento, con las palabras que has puesto a cada área esta semana. ¿Qué área quieres mirar hoy?"
+      />
       <Text style={[text.small, { marginTop: 6 }]}>{formatWeek(week)}</Text>
 
+      {error ? <Text style={[text.body, { marginTop: 20, color: colors.terracottaInk }]}>{error}</Text> : null}
       <View style={styles.list}>
         {rooms.map((room) => {
           const n = counts[room.id] ?? 0;

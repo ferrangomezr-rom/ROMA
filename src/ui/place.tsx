@@ -93,7 +93,7 @@ export function PlaceField({ value, onChange }: { value: PlaceInput | null; onCh
 }
 
 const styles = StyleSheet.create({
-  toggle: { alignSelf: 'flex-start', paddingVertical: 4 },
+  toggle: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   toggleText: { fontSize: 14, color: colors.olive },
   box: { gap: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
